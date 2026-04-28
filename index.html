@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Vertical Climb — Nickname & Logo Fix</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { 
+    background: #1a1a1a; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    height: 100vh; 
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    color: #fff;
+  }
+
+  #game-viewport {
+    width: 400px;
+    height: 700px;
+    background: #111;
+    border: 4px solid #333;
+    border-radius: 20px;
+    position: relative;
+    box-shadow: 0 0 40px rgba(0,0,0,0.8);
+    overflow: hidden;
+  }
+
+  /* --- FIXED SQUARE LOGO --- */
+  .coin-logo {
+    display: inline-block; width: 18px; height: 18px;
+    background: linear-gradient(135deg, #FFD700, #FFA500);
+    border: 1.5px solid #FFF59D; vertical-align: middle; 
+    position: relative; box-shadow: 0 0 8px rgba(255, 215, 0, 0.6); margin-right: 4px;
+    flex-shrink: 0; /* Prevents the logo from getting squished in menus */
+  }
+  .coin-logo::before, .coin-logo::after {
+    content: ''; position: absolute; width: 3px; height: 3px;
+    background: #5D4037; top: 4px; 
+  }
+  .coin-logo::before { left: 3px; }
+  .coin-logo::after { right: 3px; }
+  
+  .coin-logo.small { width: 12px; height: 12px; border-width: 1px; margin-right: 4px; }
+  .coin-logo.small::before, .coin-logo.small::after { width: 2px; height: 2px; top: 2px; }
+  .coin-logo.small::before { left: 2px; }
+  .coin-logo.small::after { right: 2px; }
+  
+  .coin-logo.large { width: 24px; height: 24px; border-width: 2px; margin-right: 8px; }
+  .coin-logo.large::before, .coin-logo.large::after { width: 4px; height: 4px; top: 6px; }
+  .coin-logo.large::before { left: 4px; }
+  .coin-logo.large::after { right: 4px; }
+
+  .screen {
+    position: absolute; inset: 0; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    z-index: 30; background: rgba(10, 10, 10, 0.98); text-align: center; padding: 20px;
+  }
+  .screen.active { display: flex; }
+
+  #profile-corner {
+    position: absolute; top: 15px; right: 15px;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px); padding: 8px 12px; border-radius: 12px; z-index: 40; cursor: pointer;
+  }
+  #profile-name { font-size: 12px; font-weight: bold; }
+  #profile-rank { font-size: 10px; color: #FFD700; text-transform: uppercase; letter-spacing: 1px; }
+
+  h1 { font-size: 28px; margin-bottom: 20px; letter-spacing: 2px; color: #4CAF50; text-transform: uppercase; }
+  
+  .menu-btn {
+    background: #333; border: 1px solid #444; color: #fff;
+    padding: 12px 30px; margin: 5px; border-radius: 30px;
+    cursor: pointer; width: 220px; font-weight: bold;
+    text-transform: uppercase; transition: 0.2s;
+  }
+  .menu-btn:hover { background: #4CAF50; border-color: #fff; }
+  .premium-btn-gold { border-color: #FFD700; color: #FFD700; }
+
+  .market-grid { 
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; 
+    width: 100%; max-height: 280px; overflow-y: auto; padding: 5px; margin-bottom: 10px;
+  }
+  .item-card { padding: 12px; border: 2px solid #444; border-radius: 12px; cursor: pointer; background: #222; }
+  .item-card.selected { border-color: #4CAF50; background: #2a3a2a; }
+  
+  .challenge-card {
+    background: #1e1e1e; border: 2px solid #333; border-radius: 14px;
+    padding: 12px 14px; margin-bottom: 10px; text-align: left;
+  }
+  .challenge-card.done { border-color: #4CAF50; background: #1a2a1a; }
+  .challenge-card .ch-title { font-size: 13px; font-weight: bold; color: #fff; margin-bottom: 4px; }
+  .challenge-card .ch-desc  { font-size: 11px; color: #aaa; margin-bottom: 8px; }
+  .challenge-card .ch-bar-bg { background: #333; border-radius: 6px; height: 8px; width: 100%; }
+  .challenge-card .ch-bar-fill { background: linear-gradient(90deg,#4CAF50,#a0ff70); border-radius: 6px; height: 8px; transition: width 0.4s; }
+  .challenge-card .ch-footer { display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:11px; }
+
+
+  #ui { position: absolute; top: 20px; left: 20px; z-index: 10; pointer-events: none; }
+  #score { font-size: 24px; font-weight: bold; }
+  .hud-chups { font-size: 16px; color: #FFD700; margin-top: 8px; display: flex; align-items: center; }
+</style>
+</head>
+<body>
+
+<div id="game-viewport">
+    <div id="profile-corner" onclick="openRename()">
+        <div id="profile-name">Eldar Qasimov</div>
+        <div id="profile-rank">Rookie</div>
+    </div>
+
+    <div id="ui">
+        <div id="score">0m</div>
+        <div class="hud-chups"><span class="coin-logo"></span><span id="hud-chup-val">0</span></div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <div id="screen-main" class="screen active">
+        <h1>CLIMBER</h1>
+        <button class="menu-btn" onclick="startGame()">Start Game</button>
+        <button class="menu-btn" onclick="showScreen('screen-market')">Market</button>
+        <button class="menu-btn" onclick="showScreen('screen-challenges')">Challenges</button>
+        <button class="menu-btn" onclick="showScreen('screen-tiers')">Records</button>
+        <button class="menu-btn" onclick="showScreen('screen-chups')">Bank</button>
+        <button class="menu-btn" onclick="openRename()">Change Nickname</button>
+        <button class="menu-btn premium-btn-gold" onclick="showScreen('screen-premium-auth')">Premium</button>
+    </div>
+
+    <div id="screen-market" class="screen">
+        <h1>MARKET</h1>
+        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+            <button id="tab-btn-skins" class="menu-btn" style="width:80px; padding: 8px; font-size: 11px; border-color: #4CAF50;" onclick="setMarketTab('skins')">SKINS</button>
+            <button id="tab-btn-extras" class="menu-btn" style="width:80px; padding: 8px; font-size: 11px;" onclick="setMarketTab('extras')">EXTRAS</button>
+            <button id="tab-btn-bgs" class="menu-btn" style="width:80px; padding: 8px; font-size: 11px;" onclick="setMarketTab('bgs')">BG</button>
+        </div>
+        
+        <div class="market-grid" id="market-list"></div>
+
+        <div id="color-picker-container" style="display:none; margin-bottom: 15px; background: #222; padding: 10px; border-radius: 12px; border: 1px solid #444; width: 220px;">
+            <label style="font-size:12px; font-weight:bold; color:#fff; margin-right: 10px;">AURA COLOR:</label>
+            <input type="color" id="aura-color-picker" value="#00f2ff" onchange="changeAuraColor(event)" style="background:transparent; border:none; cursor:pointer; width:30px; height:30px;">
+        </div>
+
+        <button class="menu-btn premium-btn-gold" style="font-size: 11px; width: 220px; padding: 10px;" onclick="openDrawStudio()">🎨 DRAW STUDIO</button>
+        <button class="menu-btn" style="font-size: 11px; width: 220px; padding: 10px;" onclick="showScreen('screen-main')">Back</button>
+    </div>
+
+    <div id="screen-tiers" class="screen">
+        <h1>RECORDS</h1>
+        <div style="background: rgba(255, 215, 0, 0.1); border: 1px solid #FFD700; padding: 20px; border-radius: 15px; width: 280px; margin-bottom: 20px;">
+            <div style="font-size: 12px; color: #aaa;">BEST CLIMB</div>
+            <div style="font-size: 36px; font-weight: bold; color: #FFD700;" id="tier-record">0m</div>
+        </div>
+        <button class="menu-btn" onclick="showScreen('screen-main')">Back</button>
+    </div>
+
+    <div id="screen-premium-auth" class="screen">
+        <h1 style="color:#FFD700">ACCESS</h1>
+        <input type="password" id="premium-pw" style="background:#111; border:1px solid #FFD700; color:#FFD700; padding:12px; border-radius:12px; width:260px; margin-bottom:15px; text-align:center;" placeholder="CODE">
+        <button class="menu-btn premium-btn-gold" onclick="checkPremiumPw()">Unlock</button>
+        <button class="menu-btn" onclick="showScreen('screen-main')">Back</button>
+    </div>
+
+    <div id="screen-chups" class="screen">
+        <h1>BANK</h1>
+        <div style="font-size: 24px; color: #FFD700; margin-bottom: 20px; display: flex; align-items: center; justify-content: center;">
+            <span class="coin-logo large"></span> <span id="bank-total">0</span>
+        </div>
+        <button class="menu-btn" onclick="exchangeMeters()">Exchange (10m=20c)</button>
+        <button class="menu-btn" onclick="showScreen('screen-boxes')">Open Boxes</button>
+        <button class="menu-btn" onclick="showScreen('screen-main')">Back</button>
+    </div>
+
+    <div id="screen-draw" class="screen">
+        <h1>STUDIO</h1>
+        <canvas id="draw-canvas" width="20" height="18"></canvas>
+        <input type="color" id="brush-color" value="#ff0000" style="margin-top:10px;">
+        <button class="menu-btn" onclick="saveCustomSkin()">Save</button>
+        <button class="menu-btn" onclick="showScreen('screen-market')">Cancel</button>
+    </div>
+
+    <div id="screen-over" class="screen">
+        <h2 style="color:#ff4444;">GAME OVER</h2>
+        <p id="final-score">0m</p>
+        <button class="menu-btn" onclick="startGame()">Try Again</button>
+        <button class="menu-btn" onclick="showScreen('screen-main')">Menu</button>
+    </div>
+
+    <div id="screen-rename" class="screen">
+        <h1>NICKNAME</h1>
+        <div style="margin-bottom: 20px;">
+            <div style="font-size: 12px; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px;">Your Name</div>
+            <input id="rename-input" type="text" maxlength="15"
+                style="background:#1a1a1a; border:2px solid #4CAF50; color:#fff; padding:14px 16px;
+                       border-radius:14px; width:260px; font-size:16px; font-weight:bold; text-align:center;
+                       outline:none; letter-spacing:1px;"
+                placeholder="Enter nickname...">
+            <div style="font-size:10px; color:#555; margin-top:6px;">Max 15 characters</div>
+        </div>
+        <button class="menu-btn" style="background:#4CAF50; border-color:#4CAF50;" onclick="saveNickname()">SAVE</button>
+        <button class="menu-btn" onclick="showScreen('screen-main')">CANCEL</button>
+    </div>
+
+    <!-- CHALLENGES SCREEN -->
+    <div id="screen-challenges" class="screen" style="justify-content:flex-start; padding-top:20px;">
+        <h1>CHALLENGES</h1>
+        <div style="width:100%; max-height:460px; overflow-y:auto; padding:0 10px;" id="challenges-list"></div>
+        <button class="menu-btn" style="margin-top:8px;" onclick="showScreen('screen-main')">Back</button>
+    </div>
+
+    <!-- BOX OPEN SCREEN -->
+    <div id="screen-boxes" class="screen" style="padding:16px;">
+        <h1 style="margin-bottom:12px;">BOXES</h1>
+
+        <!-- Box selection row -->
+        <div id="box-select-row" style="display:flex; gap:12px; margin-bottom:12px; justify-content:center;">
+
+            <!-- Poor Box -->
+            <div onclick="openBox('poor')" style="cursor:pointer;text-align:center;width:94px;background:linear-gradient(160deg,#2a1800,#1a0e00);border:2px solid #c8960a;border-radius:16px;padding:12px 6px;transition:transform 0.15s;" onmouseenter="this.style.transform='scale(1.06)'" onmouseleave="this.style.transform='scale(1)'">
+                <svg width="56" height="60" viewBox="0 0 56 60" style="display:block;margin:0 auto 6px;">
+                    <defs>
+                        <linearGradient id="pg1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#c8960a"/><stop offset="100%" stop-color="#7a5500"/></linearGradient>
+                        <linearGradient id="pg2" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#e0aa10"/><stop offset="100%" stop-color="#a07010"/></linearGradient>
+                    </defs>
+                    <!-- shadow -->
+                    <ellipse cx="28" cy="57" rx="18" ry="3" fill="rgba(0,0,0,0.4)"/>
+                    <!-- body -->
+                    <rect x="5" y="24" width="46" height="30" rx="4" fill="url(#pg1)" stroke="#7a5500" stroke-width="1.5"/>
+                    <!-- lid -->
+                    <rect x="3" y="16" width="50" height="12" rx="3" fill="url(#pg2)" stroke="#7a5500" stroke-width="1.5"/>
+                    <!-- vertical ribbon -->
+                    <rect x="24" y="8" width="8" height="46" rx="2" fill="#e8c030" opacity="0.9"/>
+                    <!-- horizontal ribbon on lid -->
+                    <rect x="3" y="20" width="50" height="4" fill="#e8c030" opacity="0.6"/>
+                    <!-- bow left -->
+                    <ellipse cx="19" cy="16" rx="8" ry="5" fill="#e8c030" transform="rotate(-20,19,16)"/>
+                    <!-- bow right -->
+                    <ellipse cx="37" cy="16" rx="8" ry="5" fill="#e8c030" transform="rotate(20,37,16)"/>
+                    <!-- bow center -->
+                    <circle cx="28" cy="16" r="5" fill="#ffdd44" stroke="#b08800" stroke-width="1"/>
+                    <!-- shine -->
+                    <rect x="8" y="27" width="12" height="3" rx="1" fill="rgba(255,255,255,0.12)"/>
+                </svg>
+                <div style="font-size:11px;font-weight:bold;color:#e8b800;letter-spacing:0.5px;">POOR</div>
+                <div style="font-size:9px;color:#886600;margin-top:1px;">Common skins</div>
+                <div style="font-size:10px;color:#FFD700;margin-top:5px;display:flex;align-items:center;justify-content:center;gap:2px;"><span class="coin-logo small"></span>100</div>
+            </div>
+
+            <!-- Normal Box -->
+            <div onclick="openBox('normal')" style="cursor:pointer;text-align:center;width:94px;background:linear-gradient(160deg,#001830,#000d1a);border:2px solid #3a80cc;border-radius:16px;padding:12px 6px;transition:transform 0.15s;" onmouseenter="this.style.transform='scale(1.06)'" onmouseleave="this.style.transform='scale(1)'">
+                <svg width="56" height="60" viewBox="0 0 56 60" style="display:block;margin:0 auto 6px;">
+                    <defs>
+                        <linearGradient id="nb1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#2a6aad"/><stop offset="100%" stop-color="#0a3060"/></linearGradient>
+                        <linearGradient id="nb2" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#4a8fd4"/><stop offset="100%" stop-color="#1a5090"/></linearGradient>
+                    </defs>
+                    <ellipse cx="28" cy="57" rx="18" ry="3" fill="rgba(0,0,0,0.4)"/>
+                    <rect x="5" y="24" width="46" height="30" rx="4" fill="url(#nb1)" stroke="#0a3060" stroke-width="1.5"/>
+                    <rect x="3" y="16" width="50" height="12" rx="3" fill="url(#nb2)" stroke="#0a3060" stroke-width="1.5"/>
+                    <rect x="24" y="8" width="8" height="46" rx="2" fill="#66aaff" opacity="0.9"/>
+                    <rect x="3" y="20" width="50" height="4" fill="#66aaff" opacity="0.5"/>
+                    <ellipse cx="19" cy="16" rx="8" ry="5" fill="#66aaff" transform="rotate(-20,19,16)"/>
+                    <ellipse cx="37" cy="16" rx="8" ry="5" fill="#66aaff" transform="rotate(20,37,16)"/>
+                    <circle cx="28" cy="16" r="5" fill="#99ccff" stroke="#1a5090" stroke-width="1"/>
+                    <rect x="8" y="27" width="12" height="3" rx="1" fill="rgba(255,255,255,0.15)"/>
+                    <!-- pixel sparkles -->
+                    <rect x="10" y="30" width="2" height="2" fill="#99ccff" opacity="0.6"/>
+                    <rect x="40" y="38" width="2" height="2" fill="#99ccff" opacity="0.6"/>
+                    <rect x="36" y="26" width="2" height="2" fill="#ffffff" opacity="0.4"/>
+                </svg>
+                <div style="font-size:11px;font-weight:bold;color:#66aaff;letter-spacing:0.5px;">NORMAL</div>
+                <div style="font-size:9px;color:#336688;margin-top:1px;">Rare skins</div>
+                <div style="font-size:10px;color:#FFD700;margin-top:5px;display:flex;align-items:center;justify-content:center;gap:2px;"><span class="coin-logo small"></span>350</div>
+            </div>
+
+            <!-- Rich Box -->
+            <div onclick="openBox('rich')" style="cursor:pointer;text-align:center;width:94px;background:linear-gradient(160deg,#1a0030,#0a0018);border:2px solid #aa44ff;border-radius:16px;padding:12px 6px;transition:transform 0.15s;box-shadow:0 0 12px rgba(170,68,255,0.3);" onmouseenter="this.style.transform='scale(1.06)'" onmouseleave="this.style.transform='scale(1)'">
+                <svg width="56" height="60" viewBox="0 0 56 60" style="display:block;margin:0 auto 6px;">
+                    <defs>
+                        <linearGradient id="rb1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#7b00ff"/><stop offset="100%" stop-color="#cc00aa"/></linearGradient>
+                        <linearGradient id="rb2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#aa33ff"/><stop offset="100%" stop-color="#ff33cc"/></linearGradient>
+                    </defs>
+                    <ellipse cx="28" cy="57" rx="18" ry="3" fill="rgba(0,0,0,0.4)"/>
+                    <rect x="5" y="24" width="46" height="30" rx="4" fill="url(#rb1)" stroke="#4a0080" stroke-width="1.5"/>
+                    <rect x="3" y="16" width="50" height="12" rx="3" fill="url(#rb2)" stroke="#4a0080" stroke-width="1.5"/>
+                    <rect x="24" y="8" width="8" height="46" rx="2" fill="#dd88ff" opacity="0.9"/>
+                    <rect x="3" y="20" width="50" height="4" fill="#dd88ff" opacity="0.5"/>
+                    <ellipse cx="19" cy="16" rx="8" ry="5" fill="#dd88ff" transform="rotate(-20,19,16)"/>
+                    <ellipse cx="37" cy="16" rx="8" ry="5" fill="#dd88ff" transform="rotate(20,37,16)"/>
+                    <circle cx="28" cy="16" r="5" fill="#ffccff" stroke="#4a0080" stroke-width="1"/>
+                    <rect x="8" y="27" width="12" height="3" rx="1" fill="rgba(255,255,255,0.15)"/>
+                    <!-- pixel sparkles -->
+                    <rect x="10" y="30" width="2" height="2" fill="#ffccff" opacity="0.8"/>
+                    <rect x="40" y="38" width="2" height="2" fill="#ffccff" opacity="0.8"/>
+                    <rect x="36" y="26" width="2" height="2" fill="#ffffff" opacity="0.6"/>
+                    <rect x="14" y="42" width="2" height="2" fill="#ffccff" opacity="0.7"/>
+                    <rect x="44" y="28" width="2" height="2" fill="#ffffff" opacity="0.5"/>
+                </svg>
+                <div style="font-size:11px;font-weight:bold;color:#dd88ff;letter-spacing:0.5px;">RICH</div>
+                <div style="font-size:9px;color:#660088;margin-top:1px;">Epic skins</div>
+                <div style="font-size:10px;color:#FFD700;margin-top:5px;display:flex;align-items:center;justify-content:center;gap:2px;"><span class="coin-logo small"></span>1000</div>
+            </div>
+        </div>
+
+        <!-- Animation stage -->
+        <div id="box-anim-stage" style="display:none; flex-direction:column; align-items:center; width:100%;">
+            <canvas id="box-anim-canvas" width="320" height="240" style="border-radius:16px;"></canvas>
+            <div id="box-anim-result" style="margin-top:10px; text-align:center; opacity:0; transition:opacity 0.5s;"></div>
+            <button class="menu-btn" style="margin-top:8px;padding:10px 24px;" onclick="resetBoxScreen()">Open Another</button>
+        </div>
+
+        <div id="box-error" style="min-height:20px;text-align:center;color:#ff4444;font-size:12px;margin-bottom:4px;"></div>
+        <button class="menu-btn" id="box-back-btn" style="padding:10px 24px;" onclick="showScreen('screen-main')">Back</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+canvas.width = 400; canvas.height = 700;
+
+// --- AUDIO ---
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playJumpSound() {
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.08);
+    gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+    osc.connect(gainNode); gainNode.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.08);
+}
+function playBoostSound() {
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+    osc.frequency.linearRampToValueAtTime(1200, audioCtx.currentTime + 0.25);
+    gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
+    gainNode.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+    osc.connect(gainNode); gainNode.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+}
+
+// --- GLOBALS ---
+let totalChups = 0, altitudeAvailable = 0, bestRecord = 0, score = 0, cameraY = 0;
+let gameActive = false, marketTab = 'skins', currentSkinId = 'tucha', activeGlowId = 'none_glow', customAuraColor = '#00f2ff', activeBgId = 'bg_default';
+let activePlayerName = "Eldar Qasimov";
+
+const SKINS = [
+    { id: 'tucha',      name: 'Tucha',      color: '#808080', price: 0,     owned: true,  boxTier: null },
+    { id: 'poorguy',    name: 'Ruslan',     color: '#9a4040', price: 50,    owned: false, boxTier: 'poor' },
+    { id: 'redspark',   name: 'Blood',      color: '#ff3333', price: 100,   owned: false, boxTier: 'poor' },
+    { id: 'greenie',    name: 'Greenie',    color: '#33cc55', price: 80,    owned: false, boxTier: 'poor' },
+    { id: 'shadow',     name: 'Shadow',     color: '#222244', price: 200,   owned: false, boxTier: 'normal' },
+    { id: 'lava',       name: 'Lava',       color: '#ff6600', price: 300,   owned: false, boxTier: 'normal', glow: true },
+    { id: 'aurafarmer', name: 'Aurafarmer', color: '#000000', price: 3500,  owned: false, boxTier: 'rich' },
+    { id: 'chupi',      name: 'Chupi',      color: '#4a90d9', price: 10000, owned: false, boxTier: 'rich' },
+    { id: 'galaxy_s',   name: 'Galaxy',     color: '#aa44ff', price: 500,   owned: false, boxTier: 'rich', glow: true },
+    { id: 'custom',     name: 'My Skin',    color: '#fff',    price: 0,     owned: false, isCustom: true,  boxTier: null },
+    { id: 'premium',    name: 'Premium',    color: '#FFD700', price: 0,     owned: false, glow: true,      boxTier: null }
+];
+
+const EXTRAS = [
+    { id: 'none_glow', name: 'No Aura', price: 0, owned: true },
+    { id: 'custom_aura', name: 'Custom Aura', price: 5000, owned: false }
+];
+
+const BACKGROUNDS = [
+    { id: 'bg_default',  name: 'Default',     price: 0,    owned: true,  boxTier: null,     platform: '#d0d0d0', boost: '#00f2ff', boostGlow: '#00f2ff', onetouch: '#ff4444',
+      draw: (c,w,h) => { c.fillStyle='#111'; c.fillRect(0,0,w,h); } },
+    { id: 'bg_night',    name: 'Night Sky',   price: 150,  owned: false, boxTier: 'poor',   platform: '#a0a8ff', boost: '#ffe066', boostGlow: '#ffe066', onetouch: '#ff4488',
+      draw: (c,w,h) => {
+        const g=c.createLinearGradient(0,0,0,h); g.addColorStop(0,'#0a0a2e'); g.addColorStop(1,'#1a1a4e');
+        c.fillStyle=g; c.fillRect(0,0,w,h);
+        for(let i=0;i<80;i++){const sx=Math.floor((Math.sin(i*137)*200+200)/2)*2,sy=Math.floor((Math.sin(i*97)*350+350)/2)*2,ss=i%5===0?2:1;c.fillStyle='rgba(255,255,255,'+(.4+((i*73)%100)/200)+')';c.fillRect(sx,sy,ss,ss);}
+    }},
+    { id: 'bg_sunset',   name: 'Sunset',      price: 200,  owned: false, boxTier: 'poor',   platform: '#fff0a0', boost: '#ff69b4', boostGlow: '#ff69b4', onetouch: '#ff2200',
+      draw: (c,w,h) => {
+        const g=c.createLinearGradient(0,0,0,h); g.addColorStop(0,'#1a0533'); g.addColorStop(0.4,'#e84393'); g.addColorStop(0.7,'#ff7043'); g.addColorStop(1,'#ffd740');
+        c.fillStyle=g; c.fillRect(0,0,w,h);
+    }},
+    { id: 'bg_ocean',    name: 'Deep Ocean',  price: 250,  owned: false, boxTier: 'normal', platform: '#00e5ff', boost: '#7fff00', boostGlow: '#7fff00', onetouch: '#ff4444',
+      draw: (c,w,h) => {
+        const g=c.createLinearGradient(0,0,0,h); g.addColorStop(0,'#001a33'); g.addColorStop(1,'#004d7a');
+        c.fillStyle=g; c.fillRect(0,0,w,h);
+        for(let i=0;i<6;i++){c.beginPath();c.ellipse(i*80+40,h-50+Math.sin(i)*20,60,8,0,0,6.28);c.fillStyle='rgba(0,150,255,0.08)';c.fill();}
+    }},
+    { id: 'bg_forest',   name: 'Forest',      price: 200,  owned: false, boxTier: 'normal', platform: '#a8e060', boost: '#ffe066', boostGlow: '#ffe066', onetouch: '#ff4444',
+      draw: (c,w,h) => {
+        const g=c.createLinearGradient(0,0,0,h); g.addColorStop(0,'#0d1f0d'); g.addColorStop(1,'#1a3a1a');
+        c.fillStyle=g; c.fillRect(0,0,w,h);
+        for(let i=0;i<8;i++){c.fillStyle='rgba(0,80,0,0.3)';c.fillRect(i*55-10,h-150,30,150);}
+    }},
+    { id: 'bg_volcano',  name: 'Volcano',     price: 300,  owned: false, boxTier: 'normal', platform: '#888888', boost: '#ff9900', boostGlow: '#ff9900', onetouch: '#ff2200',
+      draw: (c,w,h) => {
+        const g=c.createLinearGradient(0,0,0,h); g.addColorStop(0,'#1a0000'); g.addColorStop(0.6,'#4a0800'); g.addColorStop(1,'#8b1a00');
+        c.fillStyle=g; c.fillRect(0,0,w,h);
+        for(let i=0;i<4;i++){c.beginPath();c.arc(i*120+60,h+20,40,0,6.28);c.fillStyle='rgba(255,80,0,0.15)';c.fill();}
+    }},
+    { id: 'bg_cyber',    name: 'Cyberpunk',   price: 400,  owned: false, boxTier: 'rich',   platform: '#00ffcc', boost: '#ff00ff', boostGlow: '#ff00ff', onetouch: '#ff4444',
+      draw: (c,w,h) => {
+        c.fillStyle='#050510'; c.fillRect(0,0,w,h);
+        for(let i=0;i<w;i+=30){c.strokeStyle='rgba(0,255,200,0.06)';c.beginPath();c.moveTo(i,0);c.lineTo(i,h);c.stroke();}
+        for(let i=0;i<h;i+=30){c.strokeStyle='rgba(0,255,200,0.06)';c.beginPath();c.moveTo(0,i);c.lineTo(w,i);c.stroke();}
+    }},
+    { id: 'bg_galaxy',   name: 'Galaxy',      price: 500,  owned: false, boxTier: 'rich',   platform: '#cc88ff', boost: '#ffee44', boostGlow: '#ffee44', onetouch: '#ff4488',
+      draw: (c,w,h) => {
+        c.fillStyle='#000010'; c.fillRect(0,0,w,h);
+        for(let i=0;i<120;i++){const sx=Math.floor((Math.sin(i*53)*200+200)/1)*1,sy=Math.floor((Math.cos(i*37)*350+350)/1)*1,ss=i%8===0?2:1;c.fillStyle=`hsla(${i*37%360},80%,80%,${0.5+((i*41)%50)/100})`;c.fillRect(sx,sy,ss,ss);}
+        const gx=c.createRadialGradient(200,350,10,200,350,150); gx.addColorStop(0,'rgba(100,50,200,0.15)'); gx.addColorStop(1,'transparent');
+        c.fillStyle=gx; c.fillRect(0,0,w,h);
+    }},
+    { id: 'bg_snow',     name: 'Snowstorm',   price: 350,  owned: false, boxTier: 'normal', platform: '#e0f4ff', boost: '#88ccff', boostGlow: '#88ccff', onetouch: '#ff4444',
+      draw: (c,w,h,t) => {
+        const g=c.createLinearGradient(0,0,0,h); g.addColorStop(0,'#0d1b2a'); g.addColorStop(1,'#1b3a5c');
+        c.fillStyle=g; c.fillRect(0,0,w,h);
+        for(let i=0;i<50;i++){const x=Math.floor(((Math.sin(i*73+(t||0)*0.02)*200+200+i*5)%w)/1)*1,y=Math.floor(((Math.cos(i*51+(t||0)*0.015)*350+350+i*8)%h)/1)*1,ss=i%6===0?2:1;c.fillStyle='rgba(255,255,255,0.7)';c.fillRect(x,y,ss,ss);}
+    }},
+    { id: 'bg_golden',   name: 'Golden Hour', price: 600,  owned: false, boxTier: 'rich',   platform: '#fff3b0', boost: '#ff6600', boostGlow: '#ff6600', onetouch: '#cc2200',
+      draw: (c,w,h) => {
+        const g=c.createLinearGradient(0,0,0,h); g.addColorStop(0,'#1a0a00'); g.addColorStop(0.3,'#7a3800'); g.addColorStop(0.7,'#e8a000'); g.addColorStop(1,'#ffd700');
+        c.fillStyle=g; c.fillRect(0,0,w,h);
+        const gs=c.createRadialGradient(200,h,0,200,h,300); gs.addColorStop(0,'rgba(255,220,0,0.2)'); gs.addColorStop(1,'transparent');
+        c.fillStyle=gs; c.fillRect(0,0,w,h);
+    }}
+];
+
+let player = { x: 190, y: 550, w: 20, h: 28, vx: 0, vy: 0, gravity: 0.4, jump: -12, facingLeft: false };
+let platforms = [], keys = {}, customImg = new Image();
+
+window.addEventListener('keydown', e => keys[e.key] = true);
+window.addEventListener('keyup', e => keys[e.key] = false);
+
+// --- FUNCTIONS ---
+function openRename() {
+    document.getElementById('rename-input').value = activePlayerName;
+    showScreen('screen-rename');
+    setTimeout(() => document.getElementById('rename-input').focus(), 100);
+}
+function saveNickname() {
+    const n = document.getElementById('rename-input').value.trim();
+    if(n) { activePlayerName = n.substring(0, 15); document.getElementById('profile-name').innerText = activePlayerName; }
+    showScreen('screen-main');
+}
+
+function checkPremiumPw() {
+    if(document.getElementById('premium-pw').value === 'tuchabetterthanchupi') {
+        SKINS.find(s => s.id === 'premium').owned = true;
+        alert("PREMIUM UNLOCKED");
+        showScreen('screen-main');
+    }
+}
+
+function getRandomType() {
+    const r = Math.random();
+    if(r < 0.1) return 'boost'; 
+    if(r < 0.25) return 'onetouch';
+    return 'normal';
+}
+
+function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    if(id === 'screen-market') renderMarket();
+    if(id === 'screen-challenges') renderChallenges();
+    if(id === 'screen-chups') document.getElementById('bank-total').innerText = totalChups;
+    if(id !== 'screen-boxes' && boxAnimRAF) { cancelAnimationFrame(boxAnimRAF); boxAnimRAF = null; }
+    if(id === 'screen-tiers') document.getElementById('tier-record').innerText = bestRecord + "m";
+    if(id !== 'none') document.getElementById(id).classList.add('active');
+}
+
+function setMarketTab(tab) {
+    marketTab = tab;
+    document.getElementById('tab-btn-skins').style.borderColor = tab === 'skins' ? '#4CAF50' : '#444';
+    document.getElementById('tab-btn-extras').style.borderColor = tab === 'extras' ? '#4CAF50' : '#444';
+    document.getElementById('tab-btn-bgs').style.borderColor = tab === 'bgs' ? '#4CAF50' : '#444';
+    renderMarket();
+}
+
+function changeAuraColor(e) { customAuraColor = e.target.value; renderMarket(); }
+
+function renderMarket() {
+    const list = document.getElementById('market-list');
+    const colorPickerContainer = document.getElementById('color-picker-container');
+    list.innerHTML = '';
+    
+    if (marketTab === 'skins') {
+        colorPickerContainer.style.display = 'none';
+        SKINS.forEach(skin => {
+            const card = document.createElement('div');
+            card.className = `item-card ${currentSkinId === skin.id ? 'selected' : ''}`;
+            card.innerHTML = `<div style="width:20px;height:25px;background:${skin.color};margin:0 auto 8px;${skin.glow?'box-shadow:0 0 10px '+skin.color:''}"></div>
+                             <div style="font-size:11px;font-weight:bold">${skin.name}</div>
+                             <div style="font-size:9px;color:#FFD700;display:flex;align-items:center;justify-content:center;">
+                                ${skin.owned ? 'OWNED' : '<span class="coin-logo small"></span> ' + skin.price}
+                             </div>`;
+            card.onclick = () => {
+                if(skin.owned) currentSkinId = skin.id;
+                else if(totalChups >= skin.price) { totalChups -= skin.price; skin.owned = true; currentSkinId = skin.id; updateHUD(); }
+                renderMarket();
+            };
+            list.appendChild(card);
+        });
+    } else if (marketTab === 'extras') {
+        const aura = EXTRAS.find(e => e.id === 'custom_aura');
+        colorPickerContainer.style.display = aura.owned ? 'flex' : 'none';
+        EXTRAS.forEach(extra => {
+            const card = document.createElement('div');
+            card.className = `item-card ${activeGlowId === extra.id ? 'selected' : ''}`;
+            let preview = extra.id === 'custom_aura' ? 
+                `<div style="width:20px;height:20px;border-radius:50%;background:${customAuraColor};box-shadow:0 0 10px ${customAuraColor};margin:0 auto 8px;"></div>` :
+                `<div style="width:20px;height:20px;border-radius:50%;border:1px solid #444;margin:0 auto 8px;"></div>`;
+            card.innerHTML = `${preview}<div style="font-size:11px;font-weight:bold">${extra.name}</div>
+                             <div style="font-size:9px;color:#FFD700;display:flex;align-items:center;justify-content:center;">
+                                ${extra.owned ? 'OWNED' : '<span class="coin-logo small"></span> ' + extra.price}
+                             </div>`;
+            card.onclick = () => {
+                if(extra.owned) activeGlowId = extra.id;
+                else if(totalChups >= extra.price) { totalChups -= extra.price; extra.owned = true; activeGlowId = extra.id; updateHUD(); }
+                renderMarket();
+            };
+            list.appendChild(card);
+        });
+    } else if (marketTab === 'bgs') {
+        colorPickerContainer.style.display = 'none';
+        BACKGROUNDS.forEach(bg => {
+            const card = document.createElement('div');
+            card.className = `item-card ${activeBgId === bg.id ? 'selected' : ''}`;
+            // Draw preview on a small canvas
+            const previewCanvas = document.createElement('canvas');
+            previewCanvas.width = 60; previewCanvas.height = 40;
+            previewCanvas.style.cssText = 'display:block;margin:0 auto 6px;border-radius:6px;border:1px solid #444;';
+            const pc = previewCanvas.getContext('2d');
+            bg.draw(pc, 60, 40, 0);
+            card.innerHTML = '';
+            card.appendChild(previewCanvas);
+            const label = document.createElement('div');
+            label.innerHTML = `<div style="font-size:11px;font-weight:bold">${bg.name}</div>
+                <div style="font-size:9px;color:#FFD700;display:flex;align-items:center;justify-content:center;">
+                    ${bg.owned ? 'OWNED' : '<span class="coin-logo small"></span> ' + bg.price}
+                </div>`;
+            card.appendChild(label);
+            card.onclick = () => {
+                if(bg.owned) activeBgId = bg.id;
+                else if(totalChups >= bg.price) { totalChups -= bg.price; bg.owned = true; activeBgId = bg.id; updateHUD(); }
+                renderMarket();
+            };
+            list.appendChild(card);
+        });
+    }
+}
+
+const dCanvas = document.getElementById('draw-canvas');
+const dCtx = dCanvas.getContext('2d');
+let isDrawing = false;
+function openDrawStudio() { dCtx.fillStyle = '#fff'; dCtx.fillRect(0,0,20,18); showScreen('screen-draw'); }
+dCanvas.onmousedown = () => isDrawing = true;
+window.onmouseup = () => isDrawing = false;
+dCanvas.onmousemove = (e) => {
+    if(!isDrawing) return;
+    const rect = dCanvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) / (rect.width/20));
+    const y = Math.floor((e.clientY - rect.top) / (rect.height/18));
+    dCtx.fillStyle = document.getElementById('brush-color').value;
+    dCtx.fillRect(x, y, 1, 1);
+};
+function saveCustomSkin() { customImg.src = dCanvas.toDataURL(); SKINS.find(s => s.id === 'custom').owned = true; currentSkinId = 'custom'; showScreen('screen-main'); }
+
+function updateHUD() { document.getElementById('hud-chup-val').innerText = totalChups; }
+function exchangeMeters() {
+    const earned = Math.floor(altitudeAvailable / 10) * 20;
+    totalChups += earned; totalCoinsEarned += earned;
+    altitudeAvailable %= 10;
+    updateChallenges('coins', 0);
+    document.getElementById('bank-total').innerText = totalChups;
+    updateHUD();
+}
+
+// --- CHALLENGES ---
+const CHALLENGES = [
+    { id: 'ch1', title: '🏃 First Steps',      desc: 'Play 3 games',                    goal: 3,   type: 'games',    reward: 80,   progress: 0, claimed: false },
+    { id: 'ch2', title: '🚀 Sky Rookie',        desc: 'Reach 1000m in a single game',    goal: 1000, type: 'meters',   reward: 150,  progress: 0, claimed: false },
+    { id: 'ch3', title: '🔥 Consistent',        desc: 'Play 5 games',                    goal: 5,   type: 'games',    reward: 100,  progress: 0, claimed: false },
+    { id: 'ch4', title: '⚡ High Flyer',        desc: 'Reach 2000m in a single game',    goal: 2000, type: 'meters',   reward: 300,  progress: 0, claimed: false },
+    { id: 'ch5', title: '💰 Coin Collector',    desc: 'Earn 500 coins total',             goal: 500,  type: 'coins',    reward: 200,  progress: 0, claimed: false },
+    { id: 'ch6', title: '🏆 Legend Run',        desc: 'Reach 5000m in a single game',    goal: 5000, type: 'meters',   reward: 700,  progress: 0, claimed: false },
+    { id: 'ch7', title: '🎯 Dedicated',         desc: 'Play 10 games',                   goal: 10,  type: 'games',    reward: 250,  progress: 0, claimed: false },
+    { id: 'ch8', title: '🌟 Sky Master',        desc: 'Reach 3000m in a single game',    goal: 3000, type: 'meters',   reward: 500,  progress: 0, claimed: false },
+    { id: 'ch9', title: '💎 Big Spender',       desc: 'Own 3 items from the market',     goal: 3,   type: 'owned',    reward: 400,  progress: 0, claimed: false },
+    { id: 'ch10','title': '🚀 To The Moon',     desc: 'Reach 10000m in a single game',   goal: 10000,type: 'meters',  reward: 2000, progress: 0, claimed: false },
+];
+let totalGamesPlayed = 0, totalCoinsEarned = 0;
+
+function updateChallenges(eventType, value) {
+    CHALLENGES.forEach(ch => {
+        if(ch.claimed) return;
+        if(ch.type === eventType) {
+            if(eventType === 'meters') { if(value > ch.progress) ch.progress = value; }
+            else if(eventType === 'games') { ch.progress = Math.min(ch.goal, totalGamesPlayed); }
+            else if(eventType === 'coins') { ch.progress = Math.min(ch.goal, totalCoinsEarned); }
+            else if(eventType === 'owned') { ch.progress = Math.min(ch.goal, value); }
+        }
+    });
+}
+
+function renderChallenges() {
+    const list = document.getElementById('challenges-list');
+    list.innerHTML = '';
+    // count owned market items
+    const ownedCount = SKINS.filter(s=>s.owned).length + EXTRAS.filter(e=>e.owned).length + BACKGROUNDS.filter(b=>b.owned).length;
+    updateChallenges('owned', ownedCount);
+    CHALLENGES.forEach(ch => {
+        const pct = Math.min(100, Math.round((ch.progress / ch.goal) * 100));
+        const done = ch.progress >= ch.goal;
+        const card = document.createElement('div');
+        card.className = 'challenge-card' + (done ? ' done' : '');
+        card.innerHTML = `
+            <div class="ch-title">${ch.title}</div>
+            <div class="ch-desc">${ch.desc}</div>
+            <div class="ch-bar-bg"><div class="ch-bar-fill" style="width:${pct}%"></div></div>
+            <div class="ch-footer">
+                <span style="color:#aaa">${ch.progress >= ch.goal ? ch.goal : ch.progress} / ${ch.goal}</span>
+                ${ch.claimed
+                    ? `<span style="color:#4CAF50;font-weight:bold">✓ CLAIMED</span>`
+                    : done
+                        ? `<button onclick="claimChallenge('${ch.id}')" style="background:#4CAF50;border:none;color:#fff;padding:4px 12px;border-radius:20px;cursor:pointer;font-weight:bold;font-size:11px;">CLAIM <span class="coin-logo small"></span>${ch.reward}</button>`
+                        : `<span style="color:#FFD700;display:flex;align-items:center;gap:3px;"><span class="coin-logo small"></span>${ch.reward}</span>`
+                }
+            </div>`;
+        list.appendChild(card);
+    });
+}
+
+function claimChallenge(id) {
+    const ch = CHALLENGES.find(c => c.id === id);
+    if(ch && !ch.claimed && ch.progress >= ch.goal) {
+        ch.claimed = true;
+        totalChups += ch.reward;
+        totalCoinsEarned += ch.reward;
+        updateChallenges('coins', 0);
+        updateHUD();
+        renderChallenges();
+    }
+}
+
+// --- BOXES ---
+const BOX_COLORS = { poor:'#e8b800', normal:'#66aaff', rich:'#dd88ff' };
+const BOX_COST   = { poor:100, normal:350, rich:1000 };
+
+function pickLoot(type) {
+    const skinPool = SKINS.filter(s => s.boxTier === type && !s.owned);
+    const bgPool   = BACKGROUNDS.filter(b => b.boxTier === type && !b.owned);
+    let pool = [...skinPool, ...bgPool];
+    if(pool.length === 0) {
+        // fallback: any unowned skin or bg
+        pool = [...SKINS.filter(s=>s.boxTier&&!s.owned), ...BACKGROUNDS.filter(b=>b.boxTier&&!b.owned)];
+    }
+    if(pool.length === 0) {
+        // everything owned, pick random skin/bg that has a tier
+        pool = [...SKINS.filter(s=>s.boxTier), ...BACKGROUNDS.filter(b=>b.boxTier)];
+    }
+    return pool[Math.floor(Math.random()*pool.length)];
+}
+
+let boxAnimRAF = null;
+
+function resetBoxScreen() {
+    if(boxAnimRAF) { cancelAnimationFrame(boxAnimRAF); boxAnimRAF = null; }
+    document.getElementById('box-select-row').style.display = 'flex';
+    document.getElementById('box-anim-stage').style.display = 'none';
+    document.getElementById('box-error').textContent = '';
+}
+
+function openBox(type) {
+    const cost = BOX_COST[type];
+    if(totalChups < cost) {
+        document.getElementById('box-error').textContent = `Not enough coins! Need ${cost}.`;
+        return;
+    }
+    document.getElementById('box-error').textContent = '';
+    totalChups -= cost;
+    updateHUD();
+
+    const item = pickLoot(type);
+    const alreadyOwned = item.owned;
+    item.owned = true;
+
+    // Show animation stage
+    document.getElementById('box-select-row').style.display = 'none';
+    const stage = document.getElementById('box-anim-stage');
+    stage.style.display = 'flex';
+    const resultDiv = document.getElementById('box-anim-result');
+    resultDiv.style.opacity = '0';
+
+    const ac = document.getElementById('box-anim-canvas');
+    const ax = ac.getContext('2d');
+    const W = 320, H = 240;
+    const color = BOX_COLORS[type];
+
+    // Particles
+    const particles = [];
+    function spawnParticles() {
+        for(let i=0;i<40;i++) {
+            const angle = Math.random()*Math.PI*2;
+            const speed = 2+Math.random()*5;
+            particles.push({
+                x: W/2, y: H*0.58,
+                vx: Math.cos(angle)*speed,
+                vy: Math.sin(angle)*speed - 4,
+                life: 1, decay: 0.012+Math.random()*0.018,
+                size: 2+Math.floor(Math.random()*4),
+                color: [color, item.color||color, '#ffffff', '#FFD700'][Math.floor(Math.random()*4)]
+            });
+        }
+    }
+
+    let phase = 'shake', t = 0;
+    let lidY = 0, lidOpa = 1, shakeX = 0;
+    let itemScale = 0, itemOpa = 0;
+    let particlesSpawned = false;
+
+    // Box drawing params per type
+    const boxDef = {
+        poor:   { bodyFill:'#8B6914', lidFill:'#a07820', ribbonFill:'#e8c030', stroke:'#5a400a' },
+        normal: { bodyFill:'#1a4a8a', lidFill:'#2a6aad', ribbonFill:'#66aaff', stroke:'#0a2050' },
+        rich:   { bodyFill:'#5500cc', lidFill:'#7b22dd', ribbonFill:'#dd88ff', stroke:'#2a0060' }
+    }[type];
+
+    function drawBox3D(cx, cy, shake, lidOff, lo) {
+        const bw=90, bh=76, lh=20;
+        ax.save(); ax.translate(cx+shake, cy);
+        // Drop shadow
+        ax.fillStyle='rgba(0,0,0,0.3)'; ax.beginPath();
+        ax.ellipse(0, bh/2+6, bw/2, 6, 0, 0, Math.PI*2); ax.fill();
+        // Body
+        ax.fillStyle = boxDef.bodyFill;
+        ax.beginPath(); ax.roundRect(-bw/2, -bh/2+lh/2, bw, bh-lh/2, 5); ax.fill();
+        ax.strokeStyle = boxDef.stroke; ax.lineWidth=1.5; ax.stroke();
+        // Body shine
+        const sg = ax.createLinearGradient(-bw/2,-bh/2+lh/2,bw/2,-bh/2+lh/2);
+        sg.addColorStop(0,'rgba(255,255,255,0.15)'); sg.addColorStop(0.4,'rgba(255,255,255,0.05)'); sg.addColorStop(1,'rgba(0,0,0,0.1)');
+        ax.fillStyle=sg; ax.beginPath(); ax.roundRect(-bw/2,-bh/2+lh/2,bw,bh-lh/2,5); ax.fill();
+        // Vertical ribbon on body
+        ax.fillStyle = boxDef.ribbonFill; ax.globalAlpha=0.85;
+        ax.fillRect(-5, -bh/2+lh/2, 10, bh-lh/2);
+        ax.globalAlpha=1;
+        // Lid
+        ax.globalAlpha = lo;
+        ax.fillStyle = boxDef.lidFill;
+        ax.beginPath(); ax.roundRect(-bw/2-3, -bh/2-lidOff, bw+6, lh, [4,4,0,0]); ax.fill();
+        ax.strokeStyle=boxDef.stroke; ax.stroke();
+        // Lid shine
+        const lg = ax.createLinearGradient(-bw/2,-bh/2-lidOff,bw/2,-bh/2-lidOff);
+        lg.addColorStop(0,'rgba(255,255,255,0.2)'); lg.addColorStop(1,'rgba(255,255,255,0.0)');
+        ax.fillStyle=lg; ax.beginPath(); ax.roundRect(-bw/2-3,-bh/2-lidOff,bw+6,lh,[4,4,0,0]); ax.fill();
+        // Ribbon on lid
+        ax.fillStyle = boxDef.ribbonFill; ax.globalAlpha=0.85;
+        ax.fillRect(-5, -bh/2-lidOff, 10, lh);
+        ax.globalAlpha=1;
+        // Bow
+        ax.fillStyle = boxDef.ribbonFill;
+        ax.beginPath(); ax.ellipse(-14,-bh/2-lidOff+lh/2,10,6,-0.4,0,Math.PI*2); ax.fill();
+        ax.beginPath(); ax.ellipse( 14,-bh/2-lidOff+lh/2,10,6, 0.4,0,Math.PI*2); ax.fill();
+        ax.beginPath(); ax.arc(0,-bh/2-lidOff+lh/2,5,0,Math.PI*2);
+        ax.fillStyle='#fff'; ax.globalAlpha=0.7; ax.fill(); ax.globalAlpha=1;
+        ax.restore();
+    }
+
+    function drawSkinReveal(ix, iy, sc, oa) {
+        if(sc<=0||oa<=0) return;
+        ax.save(); ax.globalAlpha=oa; ax.translate(ix,iy); ax.scale(sc,sc);
+        const isBg = !!item.draw;
+        const itemColor = isBg ? (item.platform||color) : item.color;
+        // Glow halo
+        const glo = ax.createRadialGradient(0,0,10,0,0,60);
+        glo.addColorStop(0, itemColor+'66'); glo.addColorStop(1,'transparent');
+        ax.fillStyle=glo; ax.fillRect(-60,-60,120,120);
+        // Card
+        ax.fillStyle='rgba(255,255,255,0.07)';
+        ax.beginPath(); ax.roundRect(-42,-52,84,90,12); ax.fill();
+        ax.strokeStyle=color; ax.lineWidth=2;
+        ax.beginPath(); ax.roundRect(-42,-52,84,90,12); ax.stroke();
+
+        if(isBg) {
+            // Mini background preview inside card
+            const mc = document.createElement('canvas'); mc.width=72; mc.height=48;
+            const mx = mc.getContext('2d');
+            item.draw(mx,72,48,0);
+            ax.save(); ax.beginPath(); ax.roundRect(-36,-46,72,48,6); ax.clip();
+            ax.drawImage(mc,-36,-46); ax.restore();
+            ax.strokeStyle=color; ax.lineWidth=1.5;
+            ax.beginPath(); ax.roundRect(-36,-46,72,48,6); ax.stroke();
+            // BG label icon
+            ax.fillStyle='#fff'; ax.font='bold 9px sans-serif'; ax.textAlign='center';
+            ax.fillText('🎨 BG', 0, 12);
+        } else {
+            // Skin figure
+            if(item.glow){ ax.shadowBlur=18; ax.shadowColor=item.color; }
+            ax.fillStyle=item.color; ax.fillRect(-14,-24,28,28); ax.shadowBlur=0;
+            ax.fillStyle='#f5c8a0'; ax.fillRect(-9,-38,18,15);
+            ax.fillStyle='#000'; ax.fillRect(2,-34,4,4);
+        }
+
+        // Name
+        ax.shadowBlur=0;
+        ax.fillStyle='#fff'; ax.font='bold 11px sans-serif'; ax.textAlign='center';
+        ax.fillText(item.name||item.id, 0, 46);
+        // Rarity badge
+        const badgeColor = type==='rich'?'#dd88ff':type==='normal'?'#66aaff':'#e8b800';
+        ax.fillStyle=badgeColor; ax.beginPath(); ax.roundRect(-22,28,44,13,6); ax.fill();
+        ax.fillStyle='#000'; ax.font='bold 8px sans-serif'; ax.textAlign='center';
+        ax.fillText(type.toUpperCase(), 0, 38);
+        ax.restore();
+    }
+
+    function animLoop() {
+        ax.clearRect(0,0,W,H);
+        // BG glow
+        const bg = ax.createRadialGradient(W/2,H/2,10,W/2,H/2,180);
+        bg.addColorStop(0, color+'22'); bg.addColorStop(1,'rgba(0,0,0,0)');
+        ax.fillStyle=bg; ax.fillRect(0,0,W,H);
+
+        t++;
+        if(phase==='shake') {
+            shakeX = Math.sin(t*1.1)*7*(1-Math.min(1,t/55));
+            drawBox3D(W/2, H*0.58, shakeX, 0, 1);
+            if(t>55){ phase='open'; t=0; }
+        } else if(phase==='open') {
+            lidY = Math.min(90, t*4);
+            lidOpa = Math.max(0, 1-t/20);
+            if(!particlesSpawned && t>12){ spawnParticles(); particlesSpawned=true; }
+            drawBox3D(W/2, H*0.58, 0, lidY, lidOpa);
+            if(t>28){ phase='rise'; t=0; }
+        } else if(phase==='rise') {
+            drawBox3D(W/2, H*0.58, 0, 100, 0);
+            itemScale = Math.min(1, itemScale+0.05);
+            itemOpa   = Math.min(1, itemOpa+0.06);
+            drawSkinReveal(W/2, H*0.44, itemScale, itemOpa);
+            if(t>28){
+                phase='reveal';
+                resultDiv.style.opacity='1';
+                if(alreadyOwned) {
+                    resultDiv.innerHTML=`<div style="font-size:13px;color:#aaa;">Duplicate! <b style="color:${color}">${item.name||item.id}</b> — already owned.</div>`;
+                } else {
+                    const isBg = !!item.draw;
+                    resultDiv.innerHTML=`<div style="font-size:16px;font-weight:bold;color:${color};">${isBg?'🎨 NEW BG!':'🎁 NEW SKIN!'}</div><div style="font-size:13px;color:#fff;margin-top:3px;"><b>${item.name||item.id}</b> added to collection</div>`;
+                }
+            }
+        } else {
+            drawBox3D(W/2, H*0.58, 0, 100, 0);
+            drawSkinReveal(W/2, H*0.44, 1, 1);
+        }
+        // Particles
+        particles.forEach(p => {
+            p.x+=p.vx; p.y+=p.vy; p.vy+=0.14; p.life-=p.decay;
+            if(p.life<=0) return;
+            ax.globalAlpha=p.life; ax.fillStyle=p.color;
+            ax.fillRect(Math.round(p.x),Math.round(p.y),p.size,p.size);
+            ax.globalAlpha=1;
+        });
+        boxAnimRAF = requestAnimationFrame(animLoop);
+    }
+    boxAnimRAF = requestAnimationFrame(animLoop);
+}
+
+function startGame() {
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    gameActive = true; score = 0; cameraY = 0;
+    player.x = 190; player.y = 550; player.vx = player.vy = 0;
+    platforms = [{x: 165, y: 680, w: 70, h: 10, type: 'normal', active: true}];
+    for(let i=1; i<10; i++) platforms.push({ x: Math.random()*300, y: 700 - (i * 100), w: 70, h: 10, type: getRandomType(), active: true });
+    showScreen('none');
+}
+
+function update() {
+    if(!gameActive) return;
+    if(keys['ArrowLeft']) { player.vx = -5; player.facingLeft = true; }
+    else if(keys['ArrowRight']) { player.vx = 5; player.facingLeft = false; }
+    else player.vx *= 0.8;
+    player.vy += player.gravity; player.x += player.vx; player.y += player.vy;
+
+    if(player.y < 350) {
+        let d = 350 - player.y; player.y = 350; cameraY += d; score = Math.floor(cameraY/10);
+        platforms.forEach(p => {
+            p.y += d;
+            if(p.y > 700) { p.y = platforms[platforms.length-1].y - 100; p.x = Math.random()*300; p.type = getRandomType(); p.active = true; platforms.push(platforms.shift()); }
+        });
+    }
+
+    platforms.forEach(p => {
+        if(!p.active) return;
+        if(player.vy > 0 && player.x + player.w > p.x && player.x < p.x + p.w && player.y + player.h > p.y && player.y + player.h < p.y + p.h + player.vy) {
+            if(p.type === 'boost') { player.vy = -22; playBoostSound(); }
+            else { player.vy = player.jump; if(p.type === 'onetouch') p.active = false; playJumpSound(); }
+        }
+    });
+
+    if(player.y > 720) {
+        gameActive = false;
+        totalGamesPlayed++;
+        altitudeAvailable += score;
+        if(score > bestRecord) bestRecord = score;
+        updateChallenges('meters', score);
+        updateChallenges('games', 0);
+        document.getElementById('final-score').innerText = score + "m";
+        showScreen('screen-over');
+    }
+    document.getElementById('score').innerText = score + "m";
+}
+
+function draw() {
+    ctx.clearRect(0, 0, 400, 700);
+
+    // Draw active background
+    const activeBg = BACKGROUNDS.find(b => b.id === activeBgId) || BACKGROUNDS[0];
+    activeBg.draw(ctx, 400, 700, score);
+
+    platforms.forEach(p => {
+        if(!p.active) return;
+        ctx.save();
+        if(p.type === 'boost') {
+            ctx.shadowBlur = 15; ctx.shadowColor = '#00f2ff';
+            ctx.fillStyle = '#00f2ff';
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+        }
+        else if(p.type === 'onetouch') { ctx.fillStyle = '#ff4444'; ctx.shadowBlur = 8; ctx.shadowColor = '#ff4444'; ctx.fillRect(p.x, p.y, p.w, p.h); }
+        else { ctx.fillStyle = '#d0d0d0'; ctx.fillRect(p.x, p.y, p.w, p.h); }
+        ctx.restore();
+    });
+
+    if(gameActive) {
+        const s = SKINS.find(sk => sk.id === currentSkinId);
+        const px = Math.round(player.x), py = Math.round(player.y);
+        let glowColor = (s.glow) ? s.color : (activeGlowId === 'custom_aura' ? customAuraColor : null);
+        
+        ctx.save();
+        if(glowColor) { ctx.shadowBlur = 15; ctx.shadowColor = glowColor; }
+        if(s.isCustom && customImg.src) {
+            if(player.facingLeft) { ctx.translate(px+player.w, py+10); ctx.scale(-1,1); ctx.drawImage(customImg,0,0,player.w,18); }
+            else { ctx.drawImage(customImg, px, py+10, player.w, 18); }
+        } else {
+            ctx.fillStyle = s.color; ctx.fillRect(px, py+10, player.w, 18);
+        }
+        ctx.restore();
+        
+        ctx.fillStyle = '#f5c8a0'; ctx.fillRect(px+3, py, player.w-6, 12);
+        ctx.fillStyle = '#000'; ctx.fillRect(player.facingLeft?px+5:px+12, py+3, 3, 3);
+
+        // Draw player name above character
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(activePlayerName, px + (player.w / 2), py - 5);
+    }
+}
+
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+loop();
+</script>
+</body>
+</html>
