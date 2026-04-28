@@ -117,6 +117,16 @@
 
     <canvas id="canvas"></canvas>
 
+    <!-- Touch controls (shown only during game) -->
+    <div id="touch-controls" style="display:none; position:absolute; bottom:18px; left:0; width:100%; display:flex; justify-content:space-between; padding:0 12px; box-sizing:border-box; pointer-events:none; z-index:10;">
+        <button id="btn-left"
+            style="width:80px; height:80px; border-radius:50%; background:rgba(255,255,255,0.12); border:2px solid rgba(255,255,255,0.25); color:#fff; font-size:28px; pointer-events:all; user-select:none; -webkit-user-select:none; touch-action:none; cursor:pointer;"
+            >◀</button>
+        <button id="btn-right"
+            style="width:80px; height:80px; border-radius:50%; background:rgba(255,255,255,0.12); border:2px solid rgba(255,255,255,0.25); color:#fff; font-size:28px; pointer-events:all; user-select:none; -webkit-user-select:none; touch-action:none; cursor:pointer;"
+            >▶</button>
+    </div>
+
     <div id="screen-main" class="screen active">
         <h1>CLIMBER</h1>
         <button class="menu-btn" onclick="startGame()">Start Game</button>
@@ -436,6 +446,24 @@ let platforms = [], keys = {}, customImg = new Image();
 
 window.addEventListener('keydown', e => keys[e.key] = true);
 window.addEventListener('keyup', e => keys[e.key] = false);
+
+// Touch controls
+const btnLeft  = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
+function setTouchControls(visible) {
+    document.getElementById('touch-controls').style.display = visible ? 'flex' : 'none';
+}
+function addHold(btn, keyName) {
+    btn.addEventListener('touchstart', e => { e.preventDefault(); keys[keyName] = true; btn.style.background='rgba(255,255,255,0.28)'; }, { passive: false });
+    btn.addEventListener('touchend',   e => { e.preventDefault(); keys[keyName] = false; btn.style.background='rgba(255,255,255,0.12)'; }, { passive: false });
+    btn.addEventListener('touchcancel',e => { keys[keyName] = false; btn.style.background='rgba(255,255,255,0.12)'; });
+    // Also support mouse for desktop testing
+    btn.addEventListener('mousedown', () => { keys[keyName] = true;  btn.style.background='rgba(255,255,255,0.28)'; });
+    btn.addEventListener('mouseup',   () => { keys[keyName] = false; btn.style.background='rgba(255,255,255,0.12)'; });
+    btn.addEventListener('mouseleave',() => { keys[keyName] = false; btn.style.background='rgba(255,255,255,0.12)'; });
+}
+addHold(btnLeft,  'ArrowLeft');
+addHold(btnRight, 'ArrowRight');
 
 // --- FUNCTIONS ---
 function openRename() {
@@ -869,6 +897,7 @@ function openBox(type) {
 }
 
 function startGame() {
+    setTouchControls(true);
     if(audioCtx.state === 'suspended') audioCtx.resume();
     gameActive = true; score = 0; cameraY = 0;
     player.x = 190; player.y = 550; player.vx = player.vy = 0;
@@ -902,6 +931,7 @@ function update() {
 
     if(player.y > 720) {
         gameActive = false;
+        setTouchControls(false);
         totalGamesPlayed++;
         altitudeAvailable += score;
         if(score > bestRecord) bestRecord = score;
