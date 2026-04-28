@@ -2,29 +2,44 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Vertical Climb — Nickname & Logo Fix</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Climber</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { 
-    background: #1a1a1a; 
-    display: flex; 
-    align-items: center; 
-    justify-content: center; 
-    height: 100vh; 
+  body {
+    background: #0a0a0a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100dvh;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     overflow: hidden;
     color: #fff;
+    touch-action: none;
   }
 
   #game-viewport {
-    width: 400px;
-    height: 700px;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: 430px;
+    max-height: 932px;
     background: #111;
-    border: 4px solid #333;
-    border-radius: 20px;
     position: relative;
-    box-shadow: 0 0 40px rgba(0,0,0,0.8);
     overflow: hidden;
+    /* on desktop: keep phone shape */
+  }
+
+  @media (min-width: 500px) {
+    #game-viewport {
+      width: 390px;
+      height: 844px;
+      border: 4px solid #333;
+      border-radius: 44px;
+      box-shadow: 0 0 0 8px #1a1a1a, 0 0 0 10px #333, 0 30px 80px rgba(0,0,0,0.9);
+    }
+    body { background: #0d0d0d; }
   }
 
   /* --- FIXED SQUARE LOGO --- */
@@ -329,6 +344,19 @@
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 canvas.width = 400; canvas.height = 700;
+
+function resizeCanvas() {
+    const vp = document.getElementById('game-viewport');
+    const scaleX = vp.clientWidth  / 400;
+    const scaleY = vp.clientHeight / 700;
+    canvas.style.width  = (400 * scaleX) + 'px';
+    canvas.style.height = (700 * scaleY) + 'px';
+    canvas.style.position = 'absolute';
+    canvas.style.top  = '0';
+    canvas.style.left = '0';
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
 
 // --- AUDIO ---
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
